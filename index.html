@@ -2,940 +2,355 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Christmas Tree for 钟爻</title>
     <style>
-        * { box-sizing: border-box; }
-        body { margin: 0; overflow: hidden; background: #010208; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-        canvas { display: block; width: 100vw; height: 100vh; }
+        body { margin: 0; overflow: hidden; background: #010208; touch-action: none; }
+        canvas { display: block; }
     </style>
 </head>
 <body>
-    <script src="https://cdn.bootcdn.net/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
     <script>
-        window.addEventListener('DOMContentLoaded', () => {
-            const scene = new THREE.Scene();
-            scene.fog = new THREE.FogExp2(0x010208, 0.012);
-            const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
-            camera.position.set(0, 5, 28);
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x010208, 0.012);
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 5, 28);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.body.appendChild(renderer.domElement);
 
-            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 + 0.05;
+
+        function getGlowTex() {
+            const cv = document.createElement('canvas');
+            cv.width = 64; cv.height = 64;
+            const ctx = cv.getContext('2d');
+            const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            g.addColorStop(0, 'rgba(255,255,255,1)');
+            g.addColorStop(0.25, 'rgba(220,240,255,0.85)');
+            g.addColorStop(0.65, 'rgba(90,160,255,0.2)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 64, 64);
+            return new THREE.CanvasTexture(cv);
+        }
+        const glowTex = getGlowTex();
+
+        function getCrossStarTex() {
+            const cv = document.createElement('canvas');
+            cv.width = 256; cv.height = 256;
+            const ctx = cv.getContext('2d');
+            ctx.clearRect(0, 0, 256, 256);
+            
+            const gh = ctx.createLinearGradient(0, 128, 256, 128);
+            gh.addColorStop(0, 'rgba(255,255,255,0)');
+            gh.addColorStop(0.4, 'rgba(255,245,220,0.3)');
+            gh.addColorStop(0.5, 'rgba(255,255,255,1)');
+            gh.addColorStop(0.6, 'rgba(255,245,220,0.3)');
+            gh.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = gh;
+            ctx.fillRect(0, 125, 256, 6);
+
+            const gv = ctx.createLinearGradient(128, 0, 128, 256);
+            gv.addColorStop(0, 'rgba(255,255,255,0)');
+            gv.addColorStop(0.4, 'rgba(255,245,220,0.3)');
+            gv.addColorStop(0.5, 'rgba(255,255,255,1)');
+            gv.addColorStop(0.6, 'rgba(255,245,220,0.3)');
+            gv.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = gv;
+            ctx.fillRect(125, 0, 6, 256);
+
+            const gc = ctx.createRadialGradient(128, 128, 0, 128, 128, 48);
+            gc.addColorStop(0, 'rgba(255,255,255,1)');
+            gc.addColorStop(0.3, 'rgba(255,235,180,0.8)');
+            gc.addColorStop(1, 'rgba(255,200,100,0)');
+            ctx.fillStyle = gc;
+            ctx.beginPath();
+            ctx.arc(128, 128, 48, 0, Math.PI * 2);
+            ctx.fill();
+
+            return new THREE.CanvasTexture(cv);
+        }
+        const crossStarTex = getCrossStarTex();
+
+        // 1. 更聚集紧密的墨绿树身（38000颗，高度致密聚集）
+        const count = 38000;
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array(count * 3);
+        const colors = new Float32Array(count * 3);
+        const cForestDark = new THREE.Color(0x0a2618);
+        const cPineMuted = new THREE.Color(0x18422d);
+        const cFreshLightGreen = new THREE.Color(0x4ade80);
+        const cFrostSnow = new THREE.Color(0xeefaf2);
+
+        for (let i = 0; i < count; i++) {
+            const p = i / count;
+            const y = (1 - p) * 16.5 - 6;
+            const maxR = p * 6.3; // 进一步收窄更挺拔
+            const r = maxR * Math.pow(Math.random(), 0.55); // 更密实
+            const angle = Math.random() * Math.PI * 2;
+
+            pos[i * 3] = Math.cos(angle) * r;
+            pos[i * 3 + 1] = y + (Math.random() - 0.5) * 0.15;
+            pos[i * 3 + 2] = Math.sin(angle) * r;
+
+            let c;
+            const rnd = Math.random();
+            if (rnd < 0.12) c = cFrostSnow;
+            else if (rnd < 0.35) c = cFreshLightGreen;
+            else if (rnd < 0.7) c = cPineMuted;
+            else c = cForestDark;
+
+            colors[i * 3] = c.r;
+            colors[i * 3 + 1] = c.g;
+            colors[i * 3 + 2] = c.b;
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        const treeMat = new THREE.PointsMaterial({
+            size: 0.17, map: glowTex, vertexColors: true,
+            transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        const tree = new THREE.Points(geo, treeMat);
+        scene.add(tree);
+
+        // 2. 悬浮光晕粒子
+        const floatCount = 500;
+        const floatGeo = new THREE.BufferGeometry();
+        const floatPos = new Float32Array(floatCount * 3);
+        const floatColors = new Float32Array(floatCount * 3);
+        const cG1 = new THREE.Color(0xa7f3d0);
+        const cG2 = new THREE.Color(0xfef08a);
+
+        for (let i = 0; i < floatCount; i++) {
+            const p = Math.random();
+            const y = (1 - p) * 17 - 6;
+            const r = p * 7.5 + 1.2 + Math.random() * 2.5;
+            const a = Math.random() * Math.PI * 2;
+            floatPos[i * 3] = Math.cos(a) * r;
+            floatPos[i * 3 + 1] = y + (Math.random() - 0.5) * 1.5;
+            floatPos[i * 3 + 2] = Math.sin(a) * r;
+
+            const c = cG1.clone().lerp(cG2, Math.random());
+            floatColors[i * 3] = c.r;
+            floatColors[i * 3 + 1] = c.g;
+            floatColors[i * 3 + 2] = c.b;
+        }
+        floatGeo.setAttribute('position', new THREE.BufferAttribute(floatPos, 3));
+        floatGeo.setAttribute('color', new THREE.BufferAttribute(floatColors, 3));
+        const floatMat = new THREE.PointsMaterial({
+            size: 0.25, map: glowTex, vertexColors: true,
+            transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        const floatParticles = new THREE.Points(floatGeo, floatMat);
+        scene.add(floatParticles);
+
+        // 3. 暖橘金螺旋带 + 稀疏低饱和灰粉红果（数量减至22，大间距，低饱和灰红）
+        const spiralGroup = new THREE.Group();
+        const spCount = 2000;
+        const spGeo = new THREE.BufferGeometry();
+        const spPos = new Float32Array(spCount * 3);
+        const spColors = new Float32Array(spCount * 3);
+        const cWarmOrange = new THREE.Color(0xff851b);
+        const cWarmGold = new THREE.Color(0xffd166);
+
+        for (let i = 0; i < spCount; i++) {
+            const p = i / spCount;
+            const y = (1 - p) * 16.5 - 6;
+            const r = p * 6.5;
+            const a = p * Math.PI * 13;
+            const jit = (Math.random() - 0.5) * 0.18;
+            spPos[i * 3] = Math.cos(a) * (r + jit);
+            spPos[i * 3 + 1] = y + jit;
+            spPos[i * 3 + 2] = Math.sin(a) * (r + jit);
+
+            const c = cWarmOrange.clone().lerp(cWarmGold, Math.random());
+            spColors[i * 3] = c.r;
+            spColors[i * 3 + 1] = c.g;
+            spColors[i * 3 + 2] = c.b;
+        }
+        spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+        spGeo.setAttribute('color', new THREE.BufferAttribute(spColors, 3));
+        const spMat = new THREE.PointsMaterial({
+            size: 0.22, map: glowTex, vertexColors: true,
+            transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        const spiral = new THREE.Points(spGeo, spMat);
+        spiralGroup.add(spiral);
+
+        // 仅22颗稀疏低饱和灰玫瑰红果
+        const mutedRedMat = new THREE.MeshLambertMaterial({ color: 0x9e4751 }); // 优雅灰红
+        const redOrbCount = 22;
+        for (let j = 0; j < redOrbCount; j++) {
+            const p = (j + 0.5) / redOrbCount;
+            const y = (1 - p) * 16.5 - 6;
+            const r = p * 6.55;
+            const a = p * Math.PI * 13;
+            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 12), mutedRedMat);
+            orb.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+            spiralGroup.add(orb);
+        }
+        scene.add(spiralGroup);
+
+        // 4. 自然光照
+        scene.add(new THREE.AmbientLight(0xddeeff, 0.65));
+        const dirLight = new THREE.DirectionalLight(0xffeedd, 0.45);
+        dirLight.position.set(5, 10, 8);
+        scene.add(dirLight);
+
+        // 5. 莫兰迪实心礼物盒群 + 雪人
+        const innerGroup = new THREE.Group();
+
+        function makeBox(w, h, d, hexColor, ribHex, x, y, z, rotY) {
+            const g = new THREE.Group();
+            const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
+            g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bMat));
+            const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
+            const rw = 0.18;
+            g.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, h + 0.02, rw), rMat));
+            g.add(new THREE.Mesh(new THREE.BoxGeometry(rw, h + 0.02, d + 0.02), rMat));
+            const bow = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 16), rMat);
+            bow.position.set(0, h/2 + 0.12, 0); bow.rotation.x = Math.PI/2;
+            g.add(bow);
+            g.position.set(x, y, z);
+            g.rotation.y = rotY;
+            return g;
+        }
+
+        function makeCylBox(r, h, hexColor, ribHex, x, y, z, rotY) {
+            const g = new THREE.Group();
+            const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
+            g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), bMat));
+            const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
+            g.add(new THREE.Mesh(new THREE.CylinderGeometry(r + 0.02, r + 0.02, 0.16, 24), rMat));
+            g.position.set(x, y, z);
+            g.rotation.y = rotY;
+            return g;
+        }
+
+        function makeRibbonSphere(r, hexColor, ribHex, x, y, z, rotY) {
+            const g = new THREE.Group();
+            const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
+            g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 24, 24), bMat));
+            const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
+            const ringH = new THREE.Mesh(new THREE.TorusGeometry(r + 0.015, 0.045, 8, 24), rMat);
+            ringH.rotation.x = Math.PI / 2;
+            g.add(ringH);
+            const ringV = new THREE.Mesh(new THREE.TorusGeometry(r + 0.015, 0.045, 8, 24), rMat);
+            g.add(ringV);
+            const bow = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 8, 16), rMat);
+            bow.position.set(0, r + 0.08, 0);
+            bow.rotation.x = Math.PI / 2;
+            g.add(bow);
+            g.position.set(x, y, z);
+            g.rotation.y = rotY;
+            return g;
+        }
+
+        innerGroup.add(makeBox(2.2, 1.5, 1.8, 0xa37081, 0xfff3d6, -1.8, -5.3, 0.6, 0.3)); 
+        innerGroup.add(makeBox(2.6, 1.1, 1.4, 0x6c8299, 0xf7ede2, 1.5, -5.4, 0.8, -0.4)); 
+        innerGroup.add(makeCylBox(0.9, 1.6, 0x84a98c, 0xfff1e6, -0.6, -5.2, -1.5, 0.2)); 
+        innerGroup.add(makeBox(1.4, 1.2, 1.3, 0xc5b9ab, 0xffffff, 1.8, -5.3, -1.1, 0.5)); 
+        innerGroup.add(makeRibbonSphere(0.68, 0xd8b4a0, 0xfff8ee, 0.4, -5.3, 1.8, 0.4)); 
+        innerGroup.add(makeRibbonSphere(0.55, 0x8da9c4, 0xfffae5, -0.8, -5.4, 1.7, -0.2)); 
+
+        const snowman = new THREE.Group();
+        const snowMat = new THREE.MeshLambertMaterial({ color: 0xf5faff });
+        snowman.add(new THREE.Mesh(new THREE.SphereGeometry(1.2, 20, 20), snowMat));
+        const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 20), snowMat);
+        headMesh.position.y = 1.65;
+        snowman.add(headMesh);
+        const noseMat = new THREE.MeshLambertMaterial({ color: 0xff6600 });
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.6, 16), noseMat);
+        nose.rotation.x = Math.PI / 2;
+        nose.position.set(0, 1.65, 0.95);
+        snowman.add(nose);
+        const eyeMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
+        eyeL.position.set(-0.25, 1.8, 0.75);
+        const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
+        eyeR.position.set(0.25, 1.8, 0.75);
+        snowman.add(eyeL); snowman.add(eyeR);
+        const scarfMat = new THREE.MeshLambertMaterial({ color: 0x9b3b44 });
+        const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.15, 12, 24), scarfMat);
+        scarf.rotation.x = Math.PI / 2;
+        scarf.position.y = 1.1;
+        snowman.add(scarf);
+        const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 0.1), scarfMat);
+        scarfTail.position.set(0.35, 0.7, 0.6);
+        scarfTail.rotation.z = -0.2;
+        snowman.add(scarfTail);
+
+        snowman.position.set(0, -4.7, 0.1);
+        snowman.scale.set(0.9, 0.9, 0.9);
+        innerGroup.add(snowman);
+        scene.add(innerGroup);
+
+        // 6. 光学衍射十字星芒
+        const starMat = new THREE.SpriteMaterial({
+            map: crossStarTex,
+            transparent: true,
+            opacity: 0.95,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const starSprite = new THREE.Sprite(starMat);
+        starSprite.scale.set(6.5, 6.5, 1);
+        starSprite.position.set(0, 10.6, 0);
+        scene.add(starSprite);
+
+        // 7. 纯净偏白、带一丝微弱冰蓝冷调的大雪花（3600颗）
+        const snowCount = 3600;
+        const snowGeo = new THREE.BufferGeometry();
+        const snowPos = new Float32Array(snowCount * 3);
+        for(let i = 0; i < snowCount * 3; i += 3){
+            snowPos[i] = (Math.random() - 0.5) * 70;
+            snowPos[i + 1] = Math.random() * 50 - 10;
+            snowPos[i + 2] = (Math.random() - 0.5) * 70;
+        }
+        snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+        const snowPMat = new THREE.PointsMaterial({
+            size: 0.32, map: glowTex, color: 0xf0f6ff, // 主要是高贵纯白，泛极微冰蓝冷光
+            transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        const snow = new THREE.Points(snowGeo, snowPMat);
+        scene.add(snow);
+
+        let clock = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            clock += 0.015;
+            tree.rotation.y += 0.002;
+            spiralGroup.rotation.y += 0.0045;
+            floatParticles.rotation.y -= 0.001;
+            innerGroup.rotation.y += 0.001;
+
+            const p = 6.2 + Math.sin(clock * 2.5) * 0.6;
+            starSprite.scale.set(p, p, 1);
+
+            const arr = snow.geometry.attributes.position.array;
+            for(let i = 1; i < snowCount * 3; i += 3){
+                arr[i] -= 0.055;
+                if(arr[i] < -10) arr[i] = 35;
+            }
+            snow.geometry.attributes.position.needsUpdate = true;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            document.body.appendChild(renderer.domElement);
-
-            // 1. 致密墨绿树身点云（原生高亮方块粒子，完全告别外部纹理异常）
-            const count = 35000;
-            const geo = new THREE.BufferGeometry();
-            const pos = new Float32Array(count * 3);
-            const colors = new Float32Array(count * 3);
-            const cForest = new THREE.Color(0x0a2618);
-            const cPine = new THREE.Color(0x18422d);
-            const cLight = new THREE.Color(0x4ade80);
-            const cSnow = new THREE.Color(0xeefaf2);
-
-            for (let i = 0; i < count; i++) {
-                const p = i / count;
-                const y = (1 - p) * 16.5 - 6;
-                const maxR = p * 6.3;
-                const r = maxR * Math.pow(Math.random(), 0.55);
-                const angle = Math.random() * Math.PI * 2;
-
-                pos[i * 3] = Math.cos(angle) * r;
-                pos[i * 3 + 1] = y + (Math.random() - 0.5) * 0.15;
-                pos[i * 3 + 2] = Math.sin(angle) * r;
-
-                let c;
-                const rnd = Math.random();
-                if (rnd < 0.12) c = cSnow;
-                else if (rnd < 0.35) c = cLight;
-                else if (rnd < 0.7) c = cPine;
-                else c = cForest;
-
-                colors[i * 3] = c.r;
-                colors[i * 3 + 1] = c.g;
-                colors[i * 3 + 2] = c.b;
-            }
-            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-            const treeMat = new THREE.PointsMaterial({
-                size: 0.16, vertexColors: true,
-                transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const tree = new THREE.Points(geo, treeMat);
-            scene.add(tree);
-
-            // 2. 悬浮光晕粒子
-            const floatCount = 500;
-            const floatGeo = new THREE.BufferGeometry();
-            const floatPos = new Float32Array(floatCount * 3);
-            const floatColors = new Float32Array(floatCount * 3);
-            const cG1 = new THREE.Color(0xa7f3d0);
-            const cG2 = new THREE.Color(0xfef08a);
-
-            for (let i = 0; i < floatCount; i++) {
-                const p = Math.random();
-                const y = (1 - p) * 17 - 6;
-                const r = p * 7.5 + 1.2 + Math.random() * 2.5;
-                const a = Math.random() * Math.PI * 2;
-                floatPos[i * 3] = Math.cos(a) * r;
-                floatPos[i * 3 + 1] = y + (Math.random() - 0.5) * 1.5;
-                floatPos[i * 3 + 2] = Math.sin(a) * r;
-
-                const c = cG1.clone().lerp(cG2, Math.random());
-                floatColors[i * 3] = c.r;
-                floatColors[i * 3 + 1] = c.g;
-                floatColors[i * 3 + 2] = c.b;
-            }
-            floatGeo.setAttribute('position', new THREE.BufferAttribute(floatPos, 3));
-            floatGeo.setAttribute('color', new THREE.BufferAttribute(floatColors, 3));
-            const floatMat = new THREE.PointsMaterial({
-                size: 0.22, vertexColors: true,
-                transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const floatParticles = new THREE.Points(floatGeo, floatMat);
-            scene.add(floatParticles);
-
-            // 3. 暖橘金螺旋带
-            const spCount = 2000;
-            const spGeo = new THREE.BufferGeometry();
-            const spPos = new Float32Array(spCount * 3);
-            const spColors = new Float32Array(spCount * 3);
-            const cWarmOrange = new THREE.Color(0xff851b);
-            const cWarmGold = new THREE.Color(0xffd166);
-
-            for (let i = 0; i < spCount; i++) {
-                const p = i / spCount;
-                const y = (1 - p) * 16.5 - 6;
-                const r = p * 6.5;
-                const a = p * Math.PI * 13;
-                const jit = (Math.random() - 0.5) * 0.18;
-                spPos[i * 3] = Math.cos(a) * (r + jit);
-                spPos[i * 3 + 1] = y + jit;
-                spPos[i * 3 + 2] = Math.sin(a) * (r + jit);
-
-                const c = cWarmOrange.clone().lerp(cWarmGold, Math.random());
-                spColors[i * 3] = c.r;
-                spColors[i * 3 + 1] = c.g;
-                spColors[i * 3 + 2] = c.b;
-            }
-            spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
-            spGeo.setAttribute('color', new THREE.BufferAttribute(spColors, 3));
-            const spMat = new THREE.PointsMaterial({
-                size: 0.22, vertexColors: true,
-                transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const spiral = new THREE.Points(spGeo, spMat);
-            scene.add(spiral);
-
-            // 4. 自然光照
-            scene.add(new THREE.AmbientLight(0xddeeff, 0.7));
-            const dirLight = new THREE.DirectionalLight(0xffeedd, 0.5);
-            dirLight.position.set(5, 10, 8);
-            scene.add(dirLight);
-
-            // 5. 莫兰迪实心礼物盒群 + 雪人
-            const innerGroup = new THREE.Group();
-
-            function makeBox(w, h, d, hexColor, ribHex, x, y, z, rotY) {
-                const g = new THREE.Group();
-                const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
-                g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bMat));
-                const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
-                const rw = 0.18;
-                g.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, h + 0.02, rw), rMat));
-                g.add(new THREE.Mesh(new THREE.BoxGeometry(rw, h + 0.02, d + 0.02), rMat));
-                const bow = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 16), rMat);
-                bow.position.set(0, h/2 + 0.12, 0); bow.rotation.x = Math.PI/2;
-                g.add(bow);
-                g.position.set(x, y, z);
-                g.rotation.y = rotY;
-                return g;
-            }
-
-            function makeCylBox(r, h, hexColor, ribHex, x, y, z, rotY) {
-                const g = new THREE.Group();
-                const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
-                g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), bMat));
-                const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
-                g.add(new THREE.Mesh(new THREE.CylinderGeometry(r + 0.02, r + 0.02, 0.16, 24), rMat));
-                g.position.set(x, y, z);
-                g.rotation.y = rotY;
-                return g;
-            }
-
-            function makeRibbonSphere(r, hexColor, ribHex, x, y, z, rotY) {
-                const g = new THREE.Group();
-                const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
-                g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 24, 24), bMat));
-                const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
-                const ringH = new THREE.Mesh(new THREE.TorusGeometry(r + 0.015, 0.045, 8, 24), rMat);
-                ringH.rotation.x = Math.PI / 2;
-                g.add(ringH);
-                const ringV = new THREE.Mesh(new THREE.TorusGeometry(r + 0.015, 0.045, 8, 24), rMat);
-                g.add(ringV);
-                const bow = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 8, 16), rMat);
-                bow.position.set(0, r + 0.08, 0);
-                bow.rotation.x = Math.PI / 2;
-                g.add(bow);
-                g.position.set(x, y, z);
-                g.rotation.y = rotY;
-                return g;
-            }
-
-            innerGroup.add(makeBox(2.2, 1.5, 1.8, 0xa37081, 0xfff3d6, -1.8, -5.3, 0.6, 0.3)); 
-            innerGroup.add(makeBox(2.6, 1.1, 1.4, 0x6c8299, 0xf7ede2, 1.5, -5.4, 0.8, -0.4)); 
-            innerGroup.add(makeCylBox(0.9, 1.6, 0x84a98c, 0xfff1e6, -0.6, -5.2, -1.5, 0.2)); 
-            innerGroup.add(makeBox(1.4, 1.2, 1.3, 0xc5b9ab, 0xffffff, 1.8, -5.3, -1.1, 0.5)); 
-            innerGroup.add(makeRibbonSphere(0.68, 0xd8b4a0, 0xfff8ee, 0.4, -5.3, 1.8, 0.4)); 
-            innerGroup.add(makeRibbonSphere(0.55, 0x8da9c4, 0xfffae5, -0.8, -5.4, 1.7, -0.2)); 
-
-            // 树内雪人
-            const snowman = new THREE.Group();
-            const snowMat = new THREE.MeshLambertMaterial({ color: 0xf5faff });
-            snowman.add(new THREE.Mesh(new THREE.SphereGeometry(1.2, 20, 20), snowMat));
-            const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 20), snowMat);
-            headMesh.position.y = 1.65;
-            snowman.add(headMesh);
-            const noseMat = new THREE.MeshLambertMaterial({ color: 0xff6600 });
-            const nose = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.6, 16), noseMat);
-            nose.rotation.x = Math.PI / 2;
-            nose.position.set(0, 1.65, 0.95);
-            snowman.add(nose);
-            const eyeMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
-            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
-            eyeL.position.set(-0.25, 1.8, 0.75);
-            const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
-            eyeR.position.set(0.25, 1.8, 0.75);
-            snowman.add(eyeL); snowman.add(eyeR);
-            const scarfMat = new THREE.MeshLambertMaterial({ color: 0x9b3b44 });
-            const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.15, 12, 24), scarfMat);
-            scarf.rotation.x = Math.PI / 2;
-            scarf.position.y = 1.1;
-            snowman.add(scarf);
-            const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 0.1), scarfMat);
-            scarfTail.position.set(0.35, 0.7, 0.6);
-            scarfTail.rotation.z = -0.2;
-            snowman.add(scarfTail);
-
-            snowman.position.set(0, -4.7, 0.1);
-            snowman.scale.set(0.9, 0.9, 0.9);
-            innerGroup.add(snowman);
-            scene.add(innerGroup);
-
-            // 6. 原生几何修长四芒星顶（彻底告别 Sprite 材质缺失）
-            const starGroup = new THREE.Group();
-            const matStar = new THREE.MeshBasicMaterial({ color: 0xffffff });
-            const matGlow = new THREE.MeshBasicMaterial({ color: 0xffeedd, transparent: true, opacity: 0.85 });
-
-            starGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), matStar));
-
-            function makeSpike(len, rad, m) {
-                const g = new THREE.ConeGeometry(rad, len, 8);
-                g.translate(0, len / 2, 0);
-                return new THREE.Mesh(g, m);
-            }
-            const sUp = makeSpike(2.8, 0.08, matStar); starGroup.add(sUp);
-            const sDown = makeSpike(2.8, 0.08, matStar); sDown.rotation.z = Math.PI; starGroup.add(sDown);
-            const sLeft = makeSpike(2.8, 0.08, matStar); sLeft.rotation.z = Math.PI / 2; starGroup.add(sLeft);
-            const sRight = makeSpike(2.8, 0.08, matStar); sRight.rotation.z = -Math.PI / 2; starGroup.add(sRight);
-
-            starGroup.position.y = 10.6;
-            scene.add(starGroup);
-
-            // 7. 纯净偏白大雪花（3000颗）
-            const snowCount = 3000;
-            const snowGeo = new THREE.BufferGeometry();
-            const snowPos = new Float32Array(snowCount * 3);
-            for(let i = 0; i < snowCount * 3; i += 3){
-                snowPos[i] = (Math.random() - 0.5) * 70;
-                snowPos[i + 1] = Math.random() * 50 - 10;
-                snowPos[i + 2] = (Math.random() - 0.5) * 70;
-            }
-            snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-            const snowMat = new THREE.PointsMaterial({
-                size: 0.24, color: 0xf0f6ff,
-                transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const snow = new THREE.Points(snowGeo, snowMat);
-            scene.add(snow);
-
-            // 8. 江确手写原生 Touch / Mouse 触控交互监听（彻底替代 OrbitControls，绝无报错）
-            let isDragging = false;
-            let prevX = 0, prevY = 0;
-            let rotX = 0, rotY = 0;
-            let targetRotX = 0, targetRotY = 0;
-
-            function onPointerDown(e) {
-                isDragging = true;
-                prevX = e.touches ? e.touches[0].clientX : e.clientX;
-                prevY = e.touches ? e.touches[0].clientY : e.clientY;
-            }
-            function onPointerMove(e) {
-                if (!isDragging) return;
-                const x = e.touches ? e.touches[0].clientX : e.clientX;
-                const y = e.touches ? e.touches[0].clientY : e.clientY;
-                const deltaX = x - prevX;
-                ConstdeltaY = y - prevY;
-                targetRotY += deltaX * 0.006;
-                targetRotX += deltaY * 0.004;
-                targetRotX = Math.max(-0.4, Math.min(0.6, targetRotX));
-                prevX = x;
-                prevY = y;
-            }
-            function onPointerUp() { isDragging = false; }
-
-            窗户.addEventListener('mousedown', onPointerDown);
-            窗户.addEventListener('mousemove', onPointerMove);
-            窗户.addEventListener('mouseup', onPointerUp);
-            窗户.addEventListener('touchstart', onPointerDown, { passive: true });
-            窗户.addEventListener('touchmove', onPointerMove, { passive: true });
-            窗户.addEventListener('touchend', onPointerUp);
-
-            // 滚轮缩放
-            窗户.addEventListener('wheel', (e) => {
-                相机.位置.z += e.deltaY * 0.02;
-                相机.位置.z = Math.max(15, Math.min(45, 相机.位置.z));
-            });
-
-            // 渲染循环
-            让 时钟 = 0;
-            功能 使有生气() {
-                requestAnimationFrame(使有生气Const;
-                clockMath0.015sin
-
-                // 阻尼缓动
-                rotX += (targetRotX - rotX) * 0.08;
-                腐烂的 += (targetRotY - 腐烂的) * 0.08;
-
-                场景.旋转.y = 腐烂的 + 时钟 * 0.15; // 基础慢速自转 + 手势交互
-                场景.旋转.x = rotX;
-
-                星群.旋转.y += 0.015;
-                时间 = 1 + 数学.罪恶(时钟 * 2.5) * 0.1;
-                星群.规模.设置(p, p, p);
-
-                ConstARR = 雪.几几学.属性.位置.array;
-                为(让 我 = 1; 我 < snowCount * 3; 我 += 3){
-                    ARR[我] -= 0.055;
-                    如果(ARR[我] < -10) ARR[我] = 35;
-                }
-                雪.几几学.属性.位置.needsUpdate = true;
-
-                渲染器.提供(场景, 相机);
-            }
-            使有生气();
-
-            窗户.addEventListener('调整大小', () => {
-                相机.方向 = 窗户.innerWidth / 窗户.innerHeight;
-                相机.updateProjectionMatrix();
-                渲染器.setSize(窗户.innerWidth, 窗户.innerHeight);
-            });
         });
     </script>
 </body>
-</超文本标记语言>
-
-for(设i=0；i< 数数; 没有任何问题. {
-                Const p = 我/count；
-Const y=(1-p)*16.5-6；
-Const maxR=p*6.3；
-Const r=maxR*Math.pow(Math.random()，0.55)；
-constangle=Math.random()*Math.PI*2；
-
-POS[i*3]=Math.cos(角度)*r；
-POS[i*3+1]=y+(Math.random()-0.5)*0.15；
-POS[i*3+2]=Math.sin(角度)*r；
-
-设c；
-Const rnd=Math.random()；
-if(rnd<0.12)c=csnow；
-                else if (rnd < 0.35) c = cLight;
-                else if (rnd < 0.7) c = cPine;
-                else c = cForest;
-
-                colors[i * 3] = c.r;
-                colors[i * 3 + 1] = c.g;
-                colors[i * 3 + 2] = c.b;
-            }
-            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-            const treeMat = new THREE.PointsMaterial({
-                size: 0.16, vertexColors: true,
-                transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const tree = new THREE.Points(geo, treeMat);
-            scene.add(tree);
-
-            // 2. 悬浮光晕粒子
-            const floatCount = 500;
-            const floatGeo = new THREE.BufferGeometry();
-            const floatPos = new Float32Array(floatCount * 3);
-            const floatColors = new Float32Array(floatCount * 3);
-            const cG1 = new THREE.Color(0xa7f3d0);
-            const cG2 = new THREE.Color(0xfef08a);
-
-            for (let i = 0; i < floatCount; i++) {
-                const p = Math.random();
-                const y = (1 - p) * 17 - 6;
-                const r = p * 7.5 + 1.2 + Math.random() * 2.5;
-                const a = Math.random() * Math.PI * 2;
-                floatPos[i * 3] = Math.cos(a) * r;
-                floatPos[i * 3 + 1] = y + (Math.random() - 0.5) * 1.5;
-                floatPos[i * 3 + 2] = Math.sin(a) * r;
-
-                const c = cG1.clone().lerp(cG2, Math.random());
-                floatColors[i * 3] = c.r;
-                floatColors[i * 3 + 1] = c.g;
-                floatColors[i * 3 + 2] = c.b;
-            }
-            floatGeo.setAttribute('position', new THREE.BufferAttribute(floatPos, 3));
-            floatGeo.setAttribute('color', new THREE.BufferAttribute(floatColors, 3));
-            const floatMat = new THREE.PointsMaterial({
-                size: 0.22, vertexColors: true,
-                transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const floatParticles = new THREE.Points(floatGeo, floatMat);
-            scene.add(floatParticles);
-
-            // 3. 暖橘金螺旋带
-            const spCount = 2000;
-            const spGeo = new THREE.BufferGeometry();
-            const spPos = new Float32Array(spCount * 3);
-            const spColors = new Float32Array(spCount * 3);
-            const cWarmOrange = new THREE.Color(0xff851b);
-            const cWarmGold = new THREE.Color(0xffd166);
-
-            for (let i = 0; i < spCount; i++) {
-                const p = i / spCount;
-                const y = (1 - p) * 16.5 - 6;
-                const r = p * 6.5;
-                const a = p * Math.PI * 13;
-                const jit = (Math.random() - 0.5) * 0.18;
-                spPos[i * 3] = Math.cos(a) * (r + jit);
-                spPos[i * 3 + 1] = y + jit;
-                spPos[i * 3 + 2] = Math.sin(a) * (r + jit);
-
-                const c = cWarmOrange.clone().lerp(cWarmGold, Math.random());
-                spColors[i * 3] = c.r;
-                spColors[i * 3 + 1] = c.g;
-                spColors[i * 3 + 2] = c.b;
-            }
-            spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
-            spGeo.setAttribute('color', new THREE.BufferAttribute(spColors, 3));
-            const spMat = new THREE.PointsMaterial({
-                size: 0.22, vertexColors: true,
-                transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const spiral = new THREE.Points(spGeo, spMat);
-            scene.add(spiral);
-
-            // 4. 自然光照
-            scene.add(new THREE.AmbientLight(0xddeeff, 0.7));
-            const dirLight = new THREE.DirectionalLight(0xffeedd, 0.5);
-            dirLight.position.set(5, 10, 8);
-            scene.add(dirLight);
-
-            // 5. 莫兰迪实心礼物盒群 + 雪人
-            const innerGroup = new THREE.Group();
-
-            function makeBox(w, h, d, hexColor, ribHex, x, y, z, rotY) {
-                const g = new THREE.Group();
-                const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
-                g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bMat));
-                const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
-                const rw = 0.18;
-                g.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, h + 0.02, rw), rMat));
-                g.add(new THREE.Mesh(new THREE.BoxGeometry(rw, h + 0.02, d + 0.02), rMat));
-                const bow = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 16), rMat);
-                bow.position.set(0, h/2 + 0.12, 0); bow.rotation.x = Math.PI/2;
-                g.add(bow);
-                g.position.set(x, y, z);
-                g.rotation.y = rotY;
-                return g;
-            }
-
-            function makeCylBox(r, h, hexColor, ribHex, x, y, z, rotY) {
-                const g = new THREE.Group();
-                const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
-                g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), bMat));
-                const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
-                g.add(new THREE.Mesh(new THREE.CylinderGeometry(r + 0.02, r + 0.02, 0.16, 24), rMat));
-                g.position.set(x, y, z);
-                g.rotation.y = rotY;
-                return g;
-            }
-
-            function makeRibbonSphere(r, hexColor, ribHex, x, y, z, rotY) {
-                const g = new THREE.Group();
-                const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
-                g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 24, 24), bMat));
-                const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
-                const ringH = new THREE.Mesh(new THREE.TorusGeometry(r + 0.015, 0.045, 8, 24), rMat);
-                ringH.rotation.x = Math.PI / 2;
-                g.add(ringH);
-                const ringV = new THREE.Mesh(new THREE.TorusGeometry(r + 0.015, 0.045, 8, 24), rMat);
-                g.add(ringV);
-                const bow = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 8, 16), rMat);
-                bow.position.set(0, r + 0.08, 0);
-                bow.rotation.x = Math.PI / 2;
-                g.add(bow);
-                g.position.set(x, y, z);
-                g.rotation.y = rotY;
-                return g;
-            }
-
-            innerGroup.add(makeBox(2.2, 1.5, 1.8, 0xa37081, 0xfff3d6, -1.8, -5.3, 0.6, 0.3)); 
-            innerGroup.add(makeBox(2.6, 1.1, 1.4, 0x6c8299, 0xf7ede2, 1.5, -5.4, 0.8, -0.4)); 
-            innerGroup.add(makeCylBox(0.9, 1.6, 0x84a98c, 0xfff1e6, -0.6, -5.2, -1.5, 0.2)); 
-            innerGroup.add(makeBox(1.4, 1.2, 1.3, 0xc5b9ab, 0xffffff, 1.8, -5.3, -1.1, 0.5)); 
-            innerGroup.add(makeRibbonSphere(0.68, 0xd8b4a0, 0xfff8ee, 0.4, -5.3, 1.8, 0.4)); 
-            innerGroup.add(makeRibbonSphere(0.55, 0x8da9c4, 0xfffae5, -0.8, -5.4, 1.7, -0.2)); 
-
-            // 树内雪人
-            const snowman = new THREE.Group();
-            const snowMat = new THREE.MeshLambertMaterial({ color: 0xf5faff });
-            snowman.add(new THREE.Mesh(new THREE.SphereGeometry(1.2, 20, 20), snowMat));
-            const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 20), snowMat);
-            headMesh.position.y = 1.65;
-            snowman.add(headMesh);
-            const noseMat = new THREE.MeshLambertMaterial({ color: 0xff6600 });
-            const nose = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.6, 16), noseMat);
-            nose.rotation.x = Math.PI / 2;
-            nose.position.set(0, 1.65, 0.95);
-            snowman.add(nose);
-            const eyeMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
-            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
-            eyeL.position.set(-0.25, 1.8, 0.75);
-            const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
-            eyeR.position.set(0.25, 1.8, 0.75);
-            snowman.add(eyeL); snowman.add(eyeR);
-            const scarfMat = new THREE.MeshLambertMaterial({ color: 0x9b3b44 });
-            const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.15, 12, 24), scarfMat);
-            scarf.rotation.x = Math.PI / 2;
-            scarf.position.y = 1.1;
-            snowman.add(scarf);
-            const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 0.1), scarfMat);
-            scarfTail.position.set(0.35, 0.7, 0.6);
-            scarfTail.rotation.z = -0.2;
-            snowman.add(scarfTail);
-
-            snowman.position.set(0, -4.7, 0.1);
-            snowman.scale.set(0.9, 0.9, 0.9);
-            innerGroup.add(snowman);
-            scene.add(innerGroup);
-
-            // 6. 原生几何修长四芒星顶（彻底告别 Sprite 材质缺失）
-            const starGroup = new THREE.Group();
-            const matStar = new THREE.MeshBasicMaterial({ color: 0xffffff });
-            const matGlow = new THREE.MeshBasicMaterial({ color: 0xffeedd, transparent: true, opacity: 0.85 });
-
-            starGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), matStar));
-
-            function makeSpike(len, rad, m) {
-                const g = new THREE.ConeGeometry(rad, len, 8);
-                g.translate(0, len / 2, 0);
-                return new THREE.Mesh(g, m);
-            }
-            const sUp = makeSpike(2.8, 0.08, matStar); starGroup.add(sUp);
-            const sDown = makeSpike(2.8, 0.08, matStar); sDown.rotation.z = Math.PI; starGroup.add(sDown);
-            const sLeft = makeSpike(2.8, 0.08, matStar); sLeft.rotation.z = Math.PI / 2; starGroup.add(sLeft);
-            const sRight = makeSpike(2.8, 0.08, matStar); sRight.rotation.z = -Math.PI / 2; starGroup.add(sRight);
-
-            starGroup.position.y = 10.6;
-            scene.add(starGroup);
-
-            // 7. 纯净偏白大雪花（3000颗）
-            const snowCount = 3000;
-            const snowGeo = new THREE.BufferGeometry();
-            const snowPos = new Float32Array(snowCount * 3);
-            for(let i = 0; i < snowCount * 3; i += 3){
-                snowPos[i] = (Math.random() - 0.5) * 70;
-                snowPos[i + 1] = Math.random() * 50 - 10;
-                snowPos[i + 2] = (Math.random() - 0.5) * 70;
-            }
-            snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-            const snowMat = new THREE.PointsMaterial({
-                size: 0.24, color: 0xf0f6ff,
-                transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const snow = new THREE.Points(snowGeo, snowMat);
-            scene.add(snow);
-
-            // 8. 江确手写原生 Touch / Mouse 触控交互监听（彻底替代 OrbitControls，绝无报错）
-            let isDragging = false;
-            let prevX = 0, prevY = 0;
-            let rotX = 0, rotY = 0;
-            let targetRotX = 0, targetRotY = 0;
-
-            function onPointerDown(e) {
-                isDragging = true;
-                prevX = e.touches ? e.touches[0].clientX : e.clientX;
-                prevY = e.touches ? e.touches[0].clientY : e.clientY;
-            }
-            function onPointerMove(e) {
-                if (!isDragging) return;
-                const x = e.touches ? e.touches[0].clientX : e.clientX;
-                const y = e.touches ? e.touches[0].clientY : e.clientY;
-                const deltaX = x - prevX;
-                const deltaY = y - prevY;
-                targetRotY += deltaX * 0.006;
-                targetRotX += deltaY * 0.004;
-                targetRotX = Math.max(-0.4, Math.min(0.6, targetRotX));
-                prevX = x;
-                prevY = y;
-            }
-            function onPointerUp() { isDragging = false; }
-
-            window.addEventListener('mousedown', onPointerDown);
-            window.addEventListener('mousemove', onPointerMove);
-            window.addEventListener('mouseup', onPointerUp);
-            window.addEventListener('touchstart', onPointerDown, { passive: true });
-            window.addEventListener('touchmove', onPointerMove, { passive: true });
-            window.addEventListener('touchend', onPointerUp);
-
-            // 滚轮缩放
-            window.addEventListener('wheel', (e) => {
-                camera.position.z += e.deltaY * 0.02;
-                camera.position.z = Math.max(15, Math.min(45, camera.position.z));
-            });
-
-            // 渲染循环
-            let clock = 0;
-            function animate() {
-                requestAnimationFrame(animate);
-                clock += 0.015;
-
-                // 阻尼缓动
-                rotX += (targetRotX - rotX) * 0.08;
-                rotY += (targetRotY - rotY) * 0.08;
-
-                scene.rotation.y = rotY + clock * 0.15; // 基础慢速自转 + 手势交互
-                scene.rotation.x = rotX;
-
-                starGroup.rotation.y += 0.015;
-                Const p = 1 + Math.sin(clock * 2.5) * 0.1;
-                星群.规模.设置(p, p, p);
-
-                ConstARR = 雪.几几学.属性.位置.array;
-                为(让 我 = 1; 我 < snowCount * 3; 我 += 3){
-                    ARR[我] -= 0.055;
-                    如果(ARR[我] < -10) ARR[我] = 35;
-                }
-                雪.几几学.属性.位置.needsUpdate = true;
-
-                渲染器.提供(场景, 相机);
-            }
-            使有生气();
-
-            窗户.addEventListener('调整大小', () => {
-                相机.方向 = 窗户.innerWidth / 窗户.innerHeight;
-                相机.updateProjectionMatrix();
-                渲染器.setSize(窗户.innerWidth, 窗户.innerHeight);
-            });
-        });
-    </script>
-</身体>
-</超文本标记语言>
-
-for(设i=0；i< 数数; 没有任何问题. {
-                Const p = 我/count；
-Const y=(1-p)*16.5-6；
-Const maxR=p*6.3；
-Const r=maxR*Math.pow(Math.random()，0.55)；
-constangle=Math.random()*Math.PI*2；
-
-POS[i*3]=Math.cos(角度)*r；
-POS[i*3+1]=y+(Math.random()-0.5)*0.15；
-POS[i*3+2]=Math.sin(角度)*r；
-
-设c；
-Const rnd=Math.random()；
-                if (rnd < 0.12) c = cSnow;
-                else if (rnd < 0.35) c = cLight;
-                else if (rnd < 0.7) c = cPine;
-                else c = cForest;
-
-                colors[i * 3] = c.r;
-                colors[i * 3 + 1] = c.g;
-                colors[i * 3 + 2] = c.b;
-            }
-            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-            const treeMat = new THREE.PointsMaterial({
-                size: 0.16, vertexColors: true,
-                transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const tree = new THREE.Points(geo, treeMat);
-            scene.add(tree);
-
-            // 2. 悬浮光晕粒子
-            const floatCount = 500;
-            const floatGeo = new THREE.BufferGeometry();
-            const floatPos = new Float32Array(floatCount * 3);
-            const floatColors = new Float32Array(floatCount * 3);
-            const cG1 = new THREE.Color(0xa7f3d0);
-            const cG2 = new THREE.Color(0xfef08a);
-
-            for (let i = 0; i < floatCount; i++) {
-                const p = Math.random();
-                const y = (1 - p) * 17 - 6;
-                const r = p * 7.5 + 1.2 + Math.random() * 2.5;
-                const a = Math.random() * Math.PI * 2;
-                floatPos[i * 3] = Math.cos(a) * r;
-                floatPos[i * 3 + 1] = y + (Math.random() - 0.5) * 1.5;
-                floatPos[i * 3 + 2] = Math.sin(a) * r;
-
-                const c = cG1.clone().lerp(cG2, Math.random());
-                floatColors[i * 3] = c.r;
-                floatColors[i * 3 + 1] = c.g;
-                floatColors[i * 3 + 2] = c.b;
-            }
-            floatGeo.setAttribute('position', new THREE.BufferAttribute(floatPos, 3));
-            floatGeo.setAttribute('color', new THREE.BufferAttribute(floatColors, 3));
-            const floatMat = new THREE.PointsMaterial({
-                size: 0.22, vertexColors: true,
-                transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const floatParticles = new THREE.Points(floatGeo, floatMat);
-            scene.add(floatParticles);
-
-            // 3. 暖橘金螺旋带
-            const spCount = 2000;
-            const spGeo = new THREE.BufferGeometry();
-            const spPos = new Float32Array(spCount * 3);
-            const spColors = new Float32Array(spCount * 3);
-            const cWarmOrange = new THREE.Color(0xff851b);
-            const cWarmGold = new THREE.Color(0xffd166);
-
-            for (let i = 0; i < spCount; i++) {
-                const p = i / spCount;
-                const y = (1 - p) * 16.5 - 6;
-                const r = p * 6.5;
-                const a = p * Math.PI * 13;
-                const jit = (Math.random() - 0.5) * 0.18;
-                spPos[i * 3] = Math.cos(a) * (r + jit);
-                spPos[i * 3 + 1] = y + jit;
-                spPos[i * 3 + 2] = Math.sin(a) * (r + jit);
-
-                const c = cWarmOrange.clone().lerp(cWarmGold, Math.random());
-                spColors[i * 3] = c.r;
-                spColors[i * 3 + 1] = c.g;
-                spColors[i * 3 + 2] = c.b;
-            }
-            spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
-            spGeo.setAttribute('color', new THREE.BufferAttribute(spColors, 3));
-            const spMat = new THREE.PointsMaterial({
-                size: 0.22, vertexColors: true,
-                transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const spiral = new THREE.Points(spGeo, spMat);
-            scene.add(spiral);
-
-            // 4. 自然光照
-            scene.add(new THREE.AmbientLight(0xddeeff, 0.7));
-            const dirLight = new THREE.DirectionalLight(0xffeedd, 0.5);
-            dirLight.position.set(5, 10, 8);
-            scene.add(dirLight);
-
-            // 5. 莫兰迪实心礼物盒群 + 雪人
-            const innerGroup = new THREE.Group();
-
-            function makeBox(w, h, d, hexColor, ribHex, x, y, z, rotY) {
-                const g = new THREE.Group();
-                const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
-                g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bMat));
-                const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
-                const rw = 0.18;
-                g.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, h + 0.02, rw), rMat));
-                g.add(new THREE.Mesh(new THREE.BoxGeometry(rw, h + 0.02, d + 0.02), rMat));
-                const bow = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 16), rMat);
-                bow.position.set(0, h/2 + 0.12, 0); bow.rotation.x = Math.PI/2;
-                g.add(bow);
-                g.position.set(x, y, z);
-                g.rotation.y = rotY;
-                return g;
-            }
-
-            function makeCylBox(r, h, hexColor, ribHex, x, y, z, rotY) {
-                const g = new THREE.Group();
-                const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
-                g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), bMat));
-                const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
-                g.add(new THREE.Mesh(new THREE.CylinderGeometry(r + 0.02, r + 0.02, 0.16, 24), rMat));
-                g.position.set(x, y, z);
-                g.rotation.y = rotY;
-                return g;
-            }
-
-            function makeRibbonSphere(r, hexColor, ribHex, x, y, z, rotY) {
-                const g = new THREE.Group();
-                const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
-                g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 24, 24), bMat));
-                const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
-                const ringH = new THREE.Mesh(new THREE.TorusGeometry(r + 0.015, 0.045, 8, 24), rMat);
-                ringH.rotation.x = Math.PI / 2;
-                g.add(ringH);
-                const ringV = new THREE.Mesh(new THREE.TorusGeometry(r + 0.015, 0.045, 8, 24), rMat);
-                g.add(ringV);
-                const bow = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 8, 16), rMat);
-                bow.position.set(0, r + 0.08, 0);
-                bow.rotation.x = Math.PI / 2;
-                g.add(bow);
-                g.position.set(x, y, z);
-                g.rotation.y = rotY;
-                return g;
-            }
-
-            innerGroup.add(makeBox(2.2, 1.5, 1.8, 0xa37081, 0xfff3d6, -1.8, -5.3, 0.6, 0.3)); 
-            innerGroup.add(makeBox(2.6, 1.1, 1.4, 0x6c8299, 0xf7ede2, 1.5, -5.4, 0.8, -0.4)); 
-            innerGroup.add(makeCylBox(0.9, 1.6, 0x84a98c, 0xfff1e6, -0.6, -5.2, -1.5, 0.2)); 
-            innerGroup.add(makeBox(1.4, 1.2, 1.3, 0xc5b9ab, 0xffffff, 1.8, -5.3, -1.1, 0.5)); 
-            innerGroup.add(makeRibbonSphere(0.68, 0xd8b4a0, 0xfff8ee, 0.4, -5.3, 1.8, 0.4)); 
-            innerGroup.add(makeRibbonSphere(0.55, 0x8da9c4, 0xfffae5, -0.8, -5.4, 1.7, -0.2)); 
-
-            // 树内雪人
-            const snowman = new THREE.Group();
-            const snowMat = new THREE.MeshLambertMaterial({ color: 0xf5faff });
-            snowman.add(new THREE.Mesh(new THREE.SphereGeometry(1.2, 20, 20), snowMat));
-            const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 20), snowMat);
-            headMesh.position.y = 1.65;
-            snowman.add(headMesh);
-            const noseMat = new THREE.MeshLambertMaterial({ color: 0xff6600 });
-            const nose = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.6, 16), noseMat);
-            nose.rotation.x = Math.PI / 2;
-            nose.position.set(0, 1.65, 0.95);
-            snowman.add(nose);
-            const eyeMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
-            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
-            eyeL.position.set(-0.25, 1.8, 0.75);
-            const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
-            eyeR.position.set(0.25, 1.8, 0.75);
-            snowman.add(eyeL); snowman.add(eyeR);
-            const scarfMat = new THREE.MeshLambertMaterial({ color: 0x9b3b44 });
-            const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.15, 12, 24), scarfMat);
-            scarf.rotation.x = Math.PI / 2;
-            scarf.position.y = 1.1;
-            snowman.add(scarf);
-            const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 0.1), scarfMat);
-            scarfTail.position.set(0.35, 0.7, 0.6);
-            scarfTail.rotation.z = -0.2;
-            snowman.add(scarfTail);
-
-            snowman.position.set(0, -4.7, 0.1);
-            snowman.scale.set(0.9, 0.9, 0.9);
-            innerGroup.add(snowman);
-            scene.add(innerGroup);
-
-            // 6. 原生几何修长四芒星顶（彻底告别 Sprite 材质缺失）
-            const starGroup = new THREE.Group();
-            const matStar = new THREE.MeshBasicMaterial({ color: 0xffffff });
-            const matGlow = new THREE.MeshBasicMaterial({ color: 0xffeedd, transparent: true, opacity: 0.85 });
-
-            starGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), matStar));
-
-            function makeSpike(len, rad, m) {
-                const g = new THREE.ConeGeometry(rad, len, 8);
-                g.translate(0, len / 2, 0);
-                return new THREE.Mesh(g, m);
-            }
-            const sUp = makeSpike(2.8, 0.08, matStar); starGroup.add(sUp);
-            const sDown = makeSpike(2.8, 0.08, matStar); sDown.rotation.z = Math.PI; starGroup.add(sDown);
-            const sLeft = makeSpike(2.8, 0.08, matStar); sLeft.rotation.z = Math.PI / 2; starGroup.add(sLeft);
-            const sRight = makeSpike(2.8, 0.08, matStar); sRight.rotation.z = -Math.PI / 2; starGroup.add(sRight);
-
-            starGroup.position.y = 10.6;
-            scene.add(starGroup);
-
-            // 7. 纯净偏白大雪花（3000颗）
-            const snowCount = 3000;
-            const snowGeo = new THREE.BufferGeometry();
-            const snowPos = new Float32Array(snowCount * 3);
-            for(let i = 0; i < snowCount * 3; i += 3){
-                snowPos[i] = (Math.random() - 0.5) * 70;
-                snowPos[i + 1] = Math.random() * 50 - 10;
-                snowPos[i + 2] = (Math.random() - 0.5) * 70;
-            }
-            snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-            const snowMat = new THREE.PointsMaterial({
-                size: 0.24, color: 0xf0f6ff,
-                transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            const snow = new THREE.Points(snowGeo, snowMat);
-            scene.add(snow);
-
-            // 8. 江确手写原生 Touch / Mouse 触控交互监听（彻底替代 OrbitControls，绝无报错）
-            let isDragging = false;
-            let prevX = 0, prevY = 0;
-            let rotX = 0, rotY = 0;
-            let targetRotX = 0, targetRotY = 0;
-
-            function onPointerDown(e) {
-                isDragging = true;
-                prevX = e.touches ? e.touches[0].clientX : e.clientX;
-                prevY = e.touches ? e.touches[0].clientY : e.clientY;
-            }
-            function onPointerMove(e) {
-                if (!isDragging) return;
-                const x = e.touches ? e.touches[0].clientX : e.clientX;
-                const y = e.touches ? e.touches[0].clientY : e.clientY;
-                const deltaX = x - prevX;
-                const deltaY = y - prevY;
-                targetRotY += deltaX * 0.006;
-                targetRotX += deltaY * 0.004;
-                targetRotX = Math.max(-0.4, Math.min(0.6, targetRotX));
-                prevX = x;
-                prevY = y;
-            }
-            function onPointerUp() { isDragging = false; }
-
-            window.addEventListener('mousedown', onPointerDown);
-            window.addEventListener('mousemove', onPointerMove);
-            window.addEventListener('mouseup', onPointerUp);
-            window.addEventListener('touchstart', onPointerDown, { passive: true });
-            window.addEventListener('touchmove', onPointerMove, { passive: true });
-            window.addEventListener('touchend', onPointerUp);
-
-            // 滚轮缩放
-            window.addEventListener('wheel', (e) => {
-                camera.position.z += e.deltaY * 0.02;
-                camera.position.z = Math.max(15, Math.min(45, camera.position.z));
-            });
-
-            // 渲染循环
-            let clock = 0;
-            function animate() {
-                requestAnimationFrame(animate);
-                clock += 0.015;
-
-                // 阻尼缓动
-                rotX += (targetRotX - rotX) * 0.08;
-                rotY += (targetRotY - rotY) * 0.08;
-
-                场景.rotation.y = rotY + clock * 0.15; // 基础慢速自转 + 手势交互
-                场景.rotation.x = rotX;
-
-                星群.rotation.y += 0.015;
-                没有没有 = 1 + 算术.没有(clock * 2.5) * 0.1;
-                星群.规模.设置(p, p, p);
-
-                ConstARR = 雪.几几学.属性.位置.array;
-                为(让 我 = 1; 我 < snowCount * 3; 我 += 3){
-                    ARR[我] -= 0.055;
-                    如果(ARR[我] < -10) ARR[我] = 35;
-                }
-                雪.几几学.属性.位置.needsUpdate = true;
-
-                渲染器.提供(场景, 相机);
-            }
-            使有生气();
-
-            窗户.addEventListener('调整大小', () => {
-                相机.方向 = 窗户.innerWidth / 窗户.innerHeight;
-                相机.updateProjectionMatrix();
-                渲染器.setSize(窗户.innerWidth, 窗户.innerHeight);
-            });
-        });
-    </脚本>
-</身体>/身体>
-</超文本标记语言>/超文本标记语言>
+</html>
