@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
@@ -9,8 +10,8 @@
     </style>
 </head>
 <body>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/three.js/r128/controls/OrbitControls.min.js"></script>
     <script>
         const scene = new THREE.Scene();
         scene.fog = new THREE.FogExp2(0x010208, 0.012);
@@ -26,14 +27,13 @@
         controls.dampingFactor = 0.05;
         controls.maxPolarAngle = Math.PI / 2 + 0.05;
 
-        // 柔和光斑贴图
         function getGlowTex() {
             const cv = document.createElement('canvas');
             cv.width = 64; cv.height = 64;
             const ctx = cv.getContext('2d');
             const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
             g.addColorStop(0, 'rgba(255,255,255,1)');
-            g.addColorStop(0.25, 'rgba(210,235,255,0.85)');
+            g.addColorStop(0.25, 'rgba(220,240,255,0.85)');
             g.addColorStop(0.65, 'rgba(90,160,255,0.2)');
             g.addColorStop(1, 'rgba(0,0,0,0)');
             ctx.fillStyle = g;
@@ -42,7 +42,6 @@
         }
         const glowTex = getGlowTex();
 
-        // 真实光学十字星芒贴图
         function getCrossStarTex() {
             const cv = document.createElement('canvas');
             cv.width = 256; cv.height = 256;
@@ -80,30 +79,32 @@
         }
         const crossStarTex = getCrossStarTex();
 
-        // 1. 纯正复古深墨绿树身（暗夜森林墨绿 + 松针冷墨绿 + 微细银白落雪）
-        const count = 22000;
+        // 1. 致密纯净墨绿树身
+        const count = 38000;
         const geo = new THREE.BufferGeometry();
         const pos = new Float32Array(count * 3);
         const colors = new Float32Array(count * 3);
-        const cForestDark = new THREE.Color(0x0a2e1d); // 深邃墨绿
-        const cPineMuted = new THREE.Color(0x1b4d36);  // 哑光冷松绿
-        const cFrostSnow = new THREE.Color(0xd8e8df);  // 微弱霜白雪晶
+        const cForestDark = new THREE.Color(0x0a2618);
+        const cPineMuted = new THREE.Color(0x18422d);
+        const cFreshLightGreen = new THREE.Color(0x4ade80);
+        const cFrostSnow = new THREE.Color(0xeefaf2);
 
         for (let i = 0; i < count; i++) {
             const p = i / count;
             const y = (1 - p) * 16.5 - 6;
-            const maxR = p * 6.5;
-            const r = maxR * Math.sqrt(Math.random());
+            const maxR = p * 6.3;
+            const r = maxR * Math.pow(Math.random(), 0.55);
             const angle = Math.random() * Math.PI * 2;
 
             pos[i * 3] = Math.cos(angle) * r;
-            pos[i * 3 + 1] = y + (Math.random() - 0.5) * 0.2;
+            pos[i * 3 + 1] = y + (Math.random() - 0.5) * 0.15;
             pos[i * 3 + 2] = Math.sin(angle) * r;
 
             let c;
             const rnd = Math.random();
-            if (rnd < 0.15) c = cFrostSnow;
-            else if (rnd < 0.6) c = cPineMuted;
+            if (rnd < 0.12) c = cFrostSnow;
+            else if (rnd < 0.35) c = cFreshLightGreen;
+            else if (rnd < 0.7) c = cPineMuted;
             else c = cForestDark;
 
             colors[i * 3] = c.r;
@@ -113,19 +114,19 @@
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
         const treeMat = new THREE.PointsMaterial({
-            size: 0.18, map: glowTex, vertexColors: true,
-            transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false
+            size: 0.17, map: glowTex, vertexColors: true,
+            transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
         });
         const tree = new THREE.Points(geo, treeMat);
         scene.add(tree);
 
-        // 2. 树周身散落悬浮光晕粒子（温和香槟金与微绿星尘）
+        // 2. 悬浮光晕粒子
         const floatCount = 500;
         const floatGeo = new THREE.BufferGeometry();
         const floatPos = new Float32Array(floatCount * 3);
         const floatColors = new Float32Array(floatCount * 3);
-        const cG1 = new THREE.Color(0xd4e09b);
-        const cG2 = new THREE.Color(0xffe3a8);
+        const cG1 = new THREE.Color(0xa7f3d0);
+        const cG2 = new THREE.Color(0xfef08a);
 
         for (let i = 0; i < floatCount; i++) {
             const p = Math.random();
@@ -141,202 +142,200 @@
             floatColors[i * 3 + 1] = c.g;
             floatColors[i * 3 + 2] = c.b;
         }
-        floatGeo.setAttribute('position', new THREE.BufferAttribute(floatPos, 3));
-        floatGeo.setAttribute('color', new THREE.BufferAttribute(floatColors, 3));
-        const floatMat = new THREE.PointsMaterial({
-            size: 0.26, map: glowTex, vertexColors: true,
-            transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false
+        floatGeo.setAttribute('位置', 新 三.BufferAttribute(floatPos, 3));
+        floatGeo.setAttribute('color', 新 三.BufferAttribute(floatColors, 3));
+        Const floatMat = 新 三.PointsMaterial({
+            尺寸: 0.25, 地图: glowTex, vertexColors: true,
+            透明的: true, 不透明度: 0.7, 混合: 三.加性混合, depthWrite: 假的
         });
-        const floatParticles = new THREE.Points(floatGeo, floatMat);
-        scene.add(floatParticles);
+        Const floatParticle = 新 三.积分(floatGeo, floatMat);
+        场景.添加(floatParticle);
 
-        // 3. 暖橘金螺旋带
-        const spCount = 2000;
-        const spGeo = new THREE.BufferGeometry();
-        const spPos = new Float32Array(spCount * 3);
-        const spColors = new Float32Array(spCount * 3);
-        const cWarmOrange = new THREE.Color(0xff851b);
-        const cWarmGold = new THREE.Color(0xffd166);
+        // 3. 纯净暖橘金螺旋带（已彻底移除红果子）
+        Const spCount = 2000;
+        Const spGeo = 新 三.BufferGeometry();
+        Const spPos = 新 Float32Array(spCount * 3);
+        Const spColors = 新 Float32Array(spCount * 3);
+        ConstcWarmOrange = 新 三.Color(0xff851b);
+        ConstcWarmGold = 新 三.Color(0xffd166);
 
-        for (let i = 0; i < spCount; i++) {
-            const p = i / spCount;
-            const y = (1 - p) * 16.5 - 6;
-            const r = p * 6.7;
-            const a = p * Math.PI * 13;
-            const jit = (Math.random() - 0.5) * 0.18;
-            spPos[i * 3] = Math.cos(a) * (r + jit);
+        为 (让 i = 0; i < spCount; i++) {
+            Constp = i / spCount;
+            Consty = (1 - p) * 16.5 - 6;
+            Constr = p * 6.5;
+            Consta = p * 数学.PI * 13;
+            Constjit = (数学.随机() - 0.5) * 0.18;
+            spPos[i * 3] = 数学.cos(a) * (r + jit);
             spPos[i * 3 + 1] = y + jit;
-            spPos[i * 3 + 2] = Math.sin(a) * (r + jit);
+            spPos[i * 3 + 2] = 数学.罪恶(a) * (r + jit);
 
-            const c = cWarmOrange.clone().lerp(cWarmGold, Math.random());
+            Constc = cWarmOrange.clone().lerp(cWarmGold, 数学.随机());
             spColors[i * 3] = c.r;
             spColors[i * 3 + 1] = c.g;
             spColors[i * 3 + 2] = c.b;
         }
-        spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
-        spGeo.setAttribute('color', new THREE.BufferAttribute(spColors, 3));
-        const spMat = new THREE.PointsMaterial({
-            size: 0.22, map: glowTex, vertexColors: true,
-            transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
+        spGeo.setAttribute('位置', 新 三.BufferAttribute(spPos, 3));
+        spGeo.setAttribute('color', 新 三.BufferAttribute(spColors, 3));
+        ConstspMat = 新 三.PointsMaterial({
+            尺寸: 0.22, 地图: glowTex, vertexColors: true,
+            透明的: true, 不透明度: 0.95, 混合: 三.加性混合, depthWrite: 假的
         });
-        const spiral = new THREE.Points(spGeo, spMat);
-        scene.add(spiral);
+        Const螺旋 = 新 三.积分(spGeo, spMat);
+        场景.添加(螺旋);
 
         // 4. 自然光照
-scene.add(新的THREE.AmbientLight(0xddeeff，0.6))；
-Const dirLight=新的THREE.DirectionalLight(0xffeedd，0.45)；
-dirLight.position.set(5，10，8)；
-scene.add(dirLight)；
+        场景.添加(新 三.AmbientLight(0xddeeff, 0.65));
+        ConstdirLight = 新 三.DirectionalLight(0xffeedd, 0.45);
+        dirLight.位置.设置(5, 10, 8);
+        场景.添加(dirLight);
 
-        // 5. 低饱和莫兰迪实心礼物盒群 + 缎带球 + 雪人
-Const InnerGroup=new THREE.Group()；
+        // 5. 莫兰迪实心礼物盒群 + 雪人
+        ConstInnerGroup = 新 三.Group();
 
-函数makeBox(w，h，d，hexcolor，ribHex，x，y，z，ROTY){
-const g=new THREE.Group()；
-Const BMAT=新的Three.MeshLambertMaterial({color:hexcolor})；
-g.add(新三网格(新三格几何(w，h，d)，BMAT))；
-Const RMAT=新的THREE.MeshLambertMaterial({color:ribHex})；
-Const rw=0.18；
-g.add(新三网格(新三格几何(w+0.02，h+0.02，rw)，RMAT))；
-g.add(新三网格(新三格几何(rw，h+0.02，d+0.02)，RMAT))；
-Const bow=新三网格(新三网格Torus几何(0.2，0.05，8，16)，RMAT)；
-bow.position.set(0，h/2+0.12，0)；bow.rotation.x=Math.PI/2；
-g.add(bow)；
-            g.position.set(x, y, z);
-            g.rotation.y = rotY;
+        功能 makeBox(w, h, d, hexColor, ribHex, x, y, z, rotY) {
+            Constg = 新 三.Group();
+            ConstbMat = 新 三.MeshLambertMaterial({ 颜色: hexColor });
+            g.添加(新 三.Mesh(新 三.BoxGeometry(w, h, d), bMat));
+            ConstrMat = 新 三.MeshLambertMaterial({ 颜色: ribHex });
+            Constrw = 0.18;
+            g.添加(新 三.Mesh(新 三.BoxGeometry(w + 0.02, h + 0.02, rw), rMat));
+            g.添加(新 三.Mesh(新 三.BoxGeometry(rw, h + 0.02, d + 0.02), rMat));
+            Constbow = 新 三.Mesh(新 三.TorusGeometry(0.2, 0.05, 8, 16), rMat);
+            bow.位置.设置(0, h/2 + 0.12, 0); bow.旋转.x = 数学.PI/2;
+            g.添加(bow);
+            g.位置.设置(x, y, z);
+            g.旋转.y = 腐烂的;
+            返回 g;
+        }
+
+        功能 makeCylBox(r, h, hexcolor, ribHex, x, y, z, 腐烂的) {
+            Constg = 新 三.分组();
+            ConstbMat = 新 三.MeshLambertMaterial({ 颜色: hexcolor });
+            g.添加(新 三.网格(新 三.CylinderGeometry(r, r, h, 24), BMAT));
+            ConstrMat = 新 三.MeshLambertMaterial({ 颜色: ribHex });
+            g.添加(新 三.网格(新 三.CylinderGeometry(r + 0.02, r + 0.02, 0.16, 24), RMAT));
+            g.位置.设置(x, y, z);
+            g.旋转.y = 腐烂的;
+            返回 g;
+        }
+
+        功能 makeRibbonSphere(r, hexcolor, ribHex, x, y, z, 腐烂的) {
+            Constg = 新 三.分组();
+            ConstbMat = 新 三.MeshLambertMaterial({ 颜色: hexcolor });
+            g.添加(新 三.网格(新 三.球体几何(r, 24, 24), BMAT));
+            ConstrMat = 新 三.MeshLambertMaterial({ 颜色: ribHex });
+            ConstringH = 新 三.网格(新 三.圆环几何(r + 0.015, 0.045, 8, 24), RMAT);
+            ringH.旋转.x = 数学.Pi / 2;
+            g.添加(ringH);
+            ConstringV = 新 三.网格(新 三.圆环几何(r + 0.015, 0.045, 8, 24), RMAT);
+            g.添加(ringV);
+            康斯博 = 新 三.网格(新 三.圆环几何(0.14, 0.04, 8, 16), RMAT);
+            弓.位置.设置(0, r + 0.08, 0);
+            弓.旋转.x = 数学.Pi / 2;
+            g.添加(弓);
+            g.位置.设置(x, y, z);
+            g.旋转.y = rotY;
             return g;
         }
 
-        function makeCylBox(r, h, hexColor, ribHex, x, y, z, rotY) {
-            const g = new THREE.Group();
-            const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
-            g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), bMat));
-            const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
-            g.add(new THREE.Mesh(new THREE.CylinderGeometry(r + 0.02, r + 0.02, 0.16, 24), rMat));
-            g.position.set(x, y, z);
-            g.rotation.y = rotY;
-            return g;
-        }
+        InnerGroup.添加(makeBox(2.2, 1.5, 1.8, 0xa37081, 0xfff3d6, -1.8, -5.3, 0.6, 0.3)); 
+        InnerGroup.添加(makeBox(2.6, 1.1, 1.4, 0x6c8299, 0xf7ede2, 1.5, -5.4, 0.8, -0.4)); 
+        InnerGroup.添加(makeCylBox(0.9, 1.6, 0x84a98c, 0xfff1e6, -0.6, -5.2, -1.5, 0.2)); 
+        InnerGroup.添加(makeBox(1.4, 1.2, 1.3, 0xc5b9ab, 0xFFFFFF, 1.8, -5.3, -1.1, 0.5)); 
+        InnerGroup.添加(makeRibbonSphere(0.68, 0xd8b4a0, 0xfff8ee, 0.4, -5.3, 1.8, 0.4)); 
+        InnerGroup.添加(makeRibbonSphere(0.55, 0x8da9c4, 0xfffae5, -0.8, -5.4, 1.7, -0.2)); 
 
-        function makeRibbonSphere(r, hexColor, ribHex, x, y, z, rotY) {
-            const g = new THREE.Group();
-            const bMat = new THREE.MeshLambertMaterial({ color: hexColor });
-            g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 24, 24), bMat));
-            const rMat = new THREE.MeshLambertMaterial({ color: ribHex });
-            const ringH = new THREE.Mesh(new THREE.TorusGeometry(r + 0.015, 0.045, 8, 24), rMat);
-            ringH.rotation.x = Math.PI / 2;
-            g.add(ringH);
-            const ringV = new THREE.Mesh(new THREE.TorusGeometry(r + 0.015, 0.045, 8, 24), rMat);
-            g.add(ringV);
-            const bow = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 8, 16), rMat);
-            bow.position.set(0, r + 0.08, 0);
-            bow.rotation.x = Math.PI / 2;
-            g.add(bow);
-            g.position.set(x, y, z);
-            g.rotation.y = rotY;
-            return g;
-        }
+        康斯诺曼 = 新 三.分组();
+        ConstsnowMat = 新 三.MeshLambertMaterial({ 颜色: 0xf5faff });
+        雪人.添加(新 三.网格(新 三.球体几何(1.2, 20, 20), snowMat));
+        ConstheadMesh = 新 三.网格(新 三.球体几何(0.85, 20, 20), snowMat);
+        headMesh.位置.y = 1.65;
+        雪人.添加(headMesh);
+        ConstnoseMat = 新 三.MeshLambertMaterial({ 颜色: 0xff6600 });
+        Constnose = 新 三.网格(新 三.圆锥几何(0.12, 0.6, 16), noseMat);
+        鼻子.旋转.x = 数学.Pi / 2;
+        鼻子.位置.设置(0, 1.65, 0.95);
+        雪人.添加(鼻子);
+        ConsteyMat = 新 三.MeshLambertMaterial({ 颜色: 0x111111 });
+        ConsteyeL = 新 三.网格(新 三.球体几何(0.08, 8, 8), Eyemat);
+        眼睑.位置.设置(-0.25, 1.8, 0.75);
+        ConsteyeR = 新 三.网格(新 三.球体几何(0.08, 8, 8), Eyemat);
+        埃耶尔.位置.设置(0.25, 1.8, 0.75);
+        雪人.添加(眼睑); 雪人.添加(埃耶尔);
+        ConstscarfMat = 新 三.MeshLambertMaterial({ 颜色: 0x9b3b44 });
+        Constscarf = 新 三.网格(新 三.圆环几何(0.65, 0.15, 12, 24), 围巾垫);
+        围巾.旋转.x = 数学.Pi / 2;
+        围巾.位置.y = 1.1;
+        雪人.添加(围巾);
+        ConstscarfTail = 新 三.网格(新 三.BoxGeometry(0.25, 0.7, 0.1), 围巾垫);
+        围巾尾.位置.设置(0.35, 0.7, 0.6);
+        围巾尾.旋转.z = -0.2;
+        雪人.添加(围巾尾);
 
-        innerGroup.add(makeBox(2.2, 1.5, 1.8, 0xa37081, 0xfff3d6, -1.8, -5.3, 0.6, 0.3)); 
-        innerGroup.add(makeBox(2.6, 1.1, 1.4, 0x6c8299, 0xf7ede2, 1.5, -5.4, 0.8, -0.4)); 
-        innerGroup.add(makeCylBox(0.9, 1.6, 0x84a98c, 0xfff1e6, -0.6, -5.2, -1.5, 0.2)); 
-        innerGroup.add(makeBox(1.4, 1.2, 1.3, 0xc5b9ab, 0xffffff, 1.8, -5.3, -1.1, 0.5)); 
-        innerGroup.add(makeRibbonSphere(0.68, 0xd8b4a0, 0xfff8ee, 0.4, -5.3, 1.8, 0.4)); 
-        innerGroup.add(makeRibbonSphere(0.55, 0x8da9c4, 0xfffae5, -0.8, -5.4, 1.7, -0.2)); 
-
-        // 树内雪人
-        const snowman = new THREE.Group();
-        const snowMat = new THREE.MeshLambertMaterial({ color: 0xf5faff });
-        snowman.add(new THREE.Mesh(new THREE.SphereGeometry(1.2, 20, 20), snowMat));
-        const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 20), snowMat);
-headMesh.position.y=1.65；
-雪人.add(headMesh) 的一个字符.
-Const noseMat=新的THREE.MeshLambertMaterial({color:0xff6600})；
-const nose=新三网格(新三网格几何(0.12，0.6，16)，noseMat)；
-nose.rotation.x=数学PI/2；
-nose.position.set(0，1.65，0.95)；
-雪人.add(鼻子);
-Const Eyemat=新的Three.MeshLambertMaterial({color:0x111111})；
-const ely=新三网格(新三网格几何(0.08，8，8)，眼线)；
-eyeL.position.set(-0.25，1.8，0.75)；
-Const Eyer=新三网格(新三网格几何(0.08，8，8)，Eyemat)；
-眼R位置设置(0.25，1.8，0.75)；
-雪人.add(eyeL); 雪人.add(eyeR);
-Const scarfMat=新的Three.MeshLambertMaterial({color:0x9b3b44})；
-const scarf=新的Three.Mesh(新的Three.TorusGeometry(0.65，0.15，12，24)，scarfMat)；
-scare.rotation.x=Math.PI/2；
-scare.position.y=1.1；
-雪人.add(scarf);
-const scarfTail=新三网格(新三格几何(0.25、0.7、0.1)，scarfMat)；
-scarfTail.position.set(0.35，0.7，0.6)；
-围巾尾部.旋转.z=-0.2；
-雪人.add(scarfTail) 的一个字符串;
-
-雪人.位置.设置.位置.设置{0，-4.7，0.1)；
-雪人..规模.为(让我=0；i<snowCount*3；i+=3){(0.9，0.9，0.9)；
-的小组.添加(雪人);
-没有任何的
+        雪人.位置.设置(0, -4.7, 0.1);
+        雪人.规模.设置(0.9, 0.9, 0.9);
+        InnerGroup.添加(雪人);
+弓}.添加(InnerGroup);
 
         // 6. 光学衍射十字星芒
-Const starMat=新的Three.SpriteMaterial({
-地图：crossStarTex，
-透明：真，
-不透明度：0.95，
-混合：三种。添加剂混合，
-depthWrite:false
+        ConststarMat = 新 三.SpriteMaterial({
+            地图: crossStarTex,
+            透明的: 正确,
+            不透明度: 0.95,
+            混合: 三.加性混合,
+            depthWrite: 假的
         });
-const starSprite=新的Three.sprite(starMat)；
-starSprite.规模.set(6.5，6.5，1)；
-通过一个新的数据库,
-现在我们可以使用
+        ConststarSprite = 新 三.雪碧(starMat);
+        StarSprite.规模.设置(6.5, 6.5, 1);
+        StarSprite.位置.设置(0, 10.6, 0);
+        场景.添加(StarSprite);
 
-        // 7. 漫天纷飞的清透浅蓝大雪花（增加到3600颗，冰蓝透光）
-Const snowCount=3600；
-Const snowGeo=新 三.BufferGeometry()；
-Const snowPos=新的Float32Array(snowCount*3)；
-为(让我=0；i<snowCount*3；i+=3){
-snowPos[我]=(Math.random()-0.5)*70；[我]=(Math.random()-0.5)*70；
-snowPos[我+1]=Math.random()*50-10；[我+1]=Math.random()*50-10；
-snowPos[我+2]=(Math.random()-0.5)*70；[我+2]=(Math.random()-0.5)*70；
+        // 7. 纯净偏白大雪花
+        ConstsnowCount = 3600;
+        ConstsnowGeo = 新 三.BufferGeometry();
+        ConstsnowPos = 新 Float32Array(snowCount * 3);
+        为(让 我 = 0; 我 < snowCount * 3; 我 += 3){
+            snowPos[我] = (数学.随机() - 0.5) * 70;
+            snowPos[我 + 1] = 数学.随机() * 50 - 10;
+            snowPos[我 + 2] = (数学.随机() - 0.5) * 70;
         }
-snowGeo.setAttribute('position'，新的Three.BufferAttribute(snowPos，3))；
-const snowPMat=新的三点材质({
-大小：0.32，贴图：glowTex，颜色：0x9cd2ff，//清爽透亮的浅蓝雪花
-透明：真，不透明度：0.8，混合：三。添加剂混合，深度写入：假
+        snowGeo.setAttribute('位置', 新 三.BufferAttribute(snowPos, 3));
+        ConstsnowPMat = 新 三.PointsMaterial({
+            尺寸: 0.32, 地图: glowTex, 颜色: 0xf0f6ff,
+            透明的: 正确, 不透明度: 0.82, 混合: 三.加性混合窗户depthWrite: 假的
         });
-const snow=新三点(snowGeo，snowPMat)；
-scene.add(snow)；
+Const雪=新三.积分(snowGeo，snowPMat)；Const雪 = 新 三.积分(snowGeo, snowPMat);
+        场景.添加(雪);
 
-        // 动画
-使时钟=0；
-        function animate() {
-requestAnimationFrame(animate)；
-时钟+=0.015；
-tree.rotation.y+=0.002；
-螺旋旋转y+=0.0045；
-floatParticle.rotation.y-=0.001；
-innerGroup.Rotation.y+=0.001；
+        让 时钟 = 0;
+        功能 使有生气() {
+            requestAnimationFrame(使有生气);
+            时钟 += 0.015;
+            树.旋转.y += 0.002;
+            螺旋.旋转.y += 0.0045;
+            floatParticle.旋转.y -= 0.001;
+            InnerGroup.旋转.y += 0.001;
 
-Const p=6.2+Math.sin
-starSprite.scale.set(p，p，1)；
+            Constp = 6.2 + 数学.罪恶(时钟 * 2.5) * 0.6;
+            StarSprite.规模.设置(p, p, 1);
 
-constr=雪。几何学。属性。位置。数组；
-for(让i=1；i<snowCount*3；i+=3)
-ARR[i]-=0.055；
-如果 ((arr[i]<-10)arr
+            ConstARR = 雪.几何学.属性.位置.array;
+            为(让 我 = 1; 我 < snowCount * 3; 我 += 3){
+                ARR[我] -= 0.055;
+                if(ARR[我] < -10) ARR[我] = 35;
             }
-snow.geometry.attributes.position.needsUpdate=true；
+            雪.几何学.属性.位置.needsUpdate = 正确;
 
-控制.更新
-渲染器。渲染器(场景，摄影机)；
+            控件.更新();
+            渲染器.render(场景, 相机);
         }
-使有生气()；
+        使有生气();
 
-window.addEventListener('resize'，()=>{
-camera.aspect=window.innerWidth/window.innerHeight；
-没有任何的道.
-renderer.setSize(window.innerWidth，window.innerHeight)；
+        窗户.addEventListener('调整大小', () => {
+            相机.方面 = 窗户.innerWidth / 窗户.innerHeight;
+            相机.updateProjectionMatrix();
+            渲染器.setSize(窗户.innerWidth, 窗户.innerHeight);
         });
-</script>
-</body>
-</html>
+    </脚本>
+</身体>
+<超文本标记语言>
